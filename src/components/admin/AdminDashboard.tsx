@@ -4,10 +4,6 @@ import { MENU_ITEMS, ADMIN_CONTACT } from '../../data/menu'
 import { saveOrder, generateOrderCode, SyncState, isProductionWithoutServer } from '../../services/storage'
 import { calculateSalesReport, buildDailySeries, isAwaitingCash } from '../../services/analytics'
 import { ReviewsPanel } from './ReviewsPanel'
-import { SchedulePanel } from './SchedulePanel'
-import { dayLabel, formatPickup } from '../../services/schedule'
-import { WALKIN_CLASS } from '../../services/exportExcel'
-import { WALKIN_PHONE, buildReviewUrl, reviewRequestMessage, toWaNumber } from '../../services/reviewLink'
 import { downloadSalesExcel } from '../../services/exportExcel'
 import { TargetMeters, DailyRevenueChart, MenuRevenueBars, PaymentSplitBar } from './FinanceCharts'
 import {
@@ -39,7 +35,7 @@ interface AdminDashboardProps {
 }
 
 // Pembeli kasir tidak punya nomor HP asli (nomor tiruan), jadi tidak ditampilkan
-const isWalkIn = (o: Order) => o.customerClass === WALKIN_CLASS || o.customerPhone === WALKIN_PHONE
+const isWalkIn = (o: Order) => o.customerPhone === '080000000000'
 
 // Filter tanggal pesanan: rentang paling lama 7 hari (hari awal dan akhir dihitung)
 const MAX_RANGE_DAYS = 7
@@ -60,9 +56,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteOrder,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'orders' | 'pos' | 'report' | 'schedule' | 'reviews' | 'team'>('orders')
+  const [activeTab, setActiveTab] = useState<'orders' | 'pos' | 'report' | 'reviews' | 'team'>('orders')
   const [orderFilter, setOrderFilter] = useState<string>('all')
-  const [pickupFilter, setPickupFilter] = useState<string>('all') // 'all' | tanggal YYYY-MM-DD | 'none'
   // Rentang tanggal (YYYY-MM-DD, hari lokal). Kosong = semua tanggal.
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -70,19 +65,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [copiedReport, setCopiedReport] = useState(false)
   const [exportingXlsx, setExportingXlsx] = useState(false)
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null)
-  const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null)
-
-  // Tautan ulasan per pesanan: berisi token rahasia pesanan itu (tanpa kode pesanan), dikirim admin ke pembeli
-  const reviewUrlFor = (o: Order) => buildReviewUrl(window.location.origin, o.accessToken || o.id)
-  const handleCopyReviewLink = async (o: Order) => {
-    try {
-      await navigator.clipboard.writeText(reviewUrlFor(o))
-      setCopiedReviewId(o.id)
-      setTimeout(() => setCopiedReviewId((cur) => (cur === o.id ? null : cur)), 1500)
-    } catch {
-      // Clipboard diblokir browser: pakai tombol WhatsApp
-    }
-  }
 
   const handleCopyOrderId = async (id: string) => {
     try {
@@ -98,7 +80,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // POS Offline state
   const [posCustomerName, setPosCustomerName] = useState('Pembeli Kampus / Walk-in')
   const [posNotes, setPosNotes] = useState('')
-  const [posPhone, setPosPhone] = useState('') // opsional: untuk meminta ulasan lewat WhatsApp
   const [posMethod, setPosMethod] = useState<'qris' | 'tunai'>('tunai')
   const [posCart, setPosCart] = useState<{ [key: string]: number }>({})
   const [posItemSearch, setPosItemSearch] = useState('')
@@ -182,9 +163,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     if (!matchesSearch) return false
 
-    if (pickupFilter === 'none' && order.pickupTime) return false
-    if (pickupFilter !== 'all' && pickupFilter !== 'none' && !order.pickupTime?.startsWith(`${pickupFilter}|`)) return false
-
     if (dateFrom && dateTo) {
       const day = toYmd(new Date(order.createdAt))
       if (day < dateFrom || day > dateTo) return false
@@ -211,11 +189,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     return true
   })
-
-  // Tanggal ambil yang muncul di pesanan, untuk filter "Hari ambil"
-  const pickupDates = [
-    ...new Set(orders.map((o) => o.pickupTime?.match(/^(\d{4}-\d{2}-\d{2})\|/)?.[1]).filter((d): d is string => !!d)),
-  ].sort()
 
   const todayYmd = toYmd(new Date())
   const pickFrom = (v: string) => {
@@ -275,18 +248,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     })
 
-    if (posPhone.trim() && !toWaNumber(posPhone)) {
-      setPosFeedback({ type: 'error', text: 'Nomor WhatsApp belum benar. Contoh: 08123456789, atau kosongkan.' })
-      return
-    }
-
     const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0)
     const totalPieces = items.reduce((s, i) => s + i.pieces * i.quantity, 0)
 
     const newOrder: Order = {
       id: await generateOrderCode(),
       customerName: posCustomerName.trim() || 'Pembeli Walk-in',
-      customerPhone: posPhone.trim() || WALKIN_PHONE,
+      customerPhone: '080000000000',
       customerClass: 'Kasir (walk-in)',
       items,
       totalItems: items.length,
@@ -314,7 +282,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return
     }
     setPosCart({})
-    setPosPhone('')
     setPosCashGiven('')
     setPosPending(newOrder)
   }
@@ -378,11 +345,11 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
 
   const handleDownloadCsv = () => {
     const headers =
-      'ID,Tanggal,Nama,Kelas/Lokasi,No WA,Jadwal Ambil,Metode,Status Bayar,Status Pesanan,Total Pcs,Subtotal,Diskon,Total Tagihan\n'
+      'ID,Tanggal,Nama,Kelas/Lokasi,No WA,Metode,Status Bayar,Status Pesanan,Total Pcs,Subtotal,Diskon,Total Tagihan\n'
     const rows = orders
       .map(
         (o) =>
-          `"${o.id}","${new Date(o.createdAt).toLocaleString('id-ID')}","${o.customerName}","${o.customerClass}","${o.customerPhone}","${formatPickup(o.pickupTime)}","${o.paymentMethod}","${o.paymentStatus}","${o.orderStatus}",${o.totalPieces},${o.subtotal},${o.discountAmount},${o.total}`
+          `"${o.id}","${new Date(o.createdAt).toLocaleString('id-ID')}","${o.customerName}","${o.customerClass}","${o.customerPhone}","${o.paymentMethod}","${o.paymentStatus}","${o.orderStatus}",${o.totalPieces},${o.subtotal},${o.discountAmount},${o.total}`
       )
       .join('\n')
 
@@ -441,12 +408,11 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
           </button>
         </div>
 
-        <div className="relative px-2 pt-1 flex gap-1 overflow-x-auto" role="tablist">
+        <div className="relative px-2 pt-1 grid grid-cols-5 gap-1" role="tablist">
           {[
             { id: 'orders', label: 'Pesanan', count: orders.length },
             { id: 'pos', label: 'Kasir' },
             { id: 'report', label: 'Rekap' },
-            { id: 'schedule', label: 'Jadwal' },
             { id: 'reviews', label: 'Ulasan' },
             { id: 'team', label: 'Tim' },
           ].map((tab) => {
@@ -457,7 +423,7 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`tab-folder flex-1 min-w-[4.5rem] shrink-0 min-h-[48px] px-2 text-sm font-extrabold whitespace-nowrap transition-colors flex items-center justify-center gap-1.5 ${
+                className={`tab-folder min-h-[48px] px-1 text-sm font-extrabold whitespace-nowrap transition-colors flex items-center justify-center gap-1.5 ${
                   isActive
                     ? 'bg-paper-100 text-brand-600 shadow-[0_-3px_6px_-2px_rgb(8_16_48/0.35)]'
                     : 'bg-royal-700/60 text-white/90 hover:bg-royal-700'
@@ -526,26 +492,6 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                   </button>
                 ))}
               </div>
-
-              {/* Filter hari ambil (dari jadwal yang dipilih pembeli) */}
-              {pickupDates.length > 0 && (
-                <label className="text-xs font-bold text-ink-800">
-                  Hari ambil
-                  <select
-                    value={pickupFilter}
-                    onChange={(e) => setPickupFilter(e.target.value)}
-                    className="mt-1 block min-h-[44px] px-3 bg-surface border-2 border-royal-600/40 rounded-lg text-sm"
-                  >
-                    <option value="all">Semua</option>
-                    {pickupDates.map((d) => (
-                      <option key={d} value={d}>
-                        {dayLabel(d)}
-                      </option>
-                    ))}
-                    <option value="none">Belum diisi</option>
-                  </select>
-                </label>
-              )}
 
               {/* Filter tanggal: maksimal 7 hari */}
               <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Filter tanggal pesanan">
@@ -675,9 +621,9 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                               {order.customerName}
                             </div>
                             {order.customerClass && <div className="text-xs text-ink-600">{order.customerClass}</div>}
-                            {toWaNumber(order.customerPhone) && (
+                            {!isWalkIn(order) && (
                             <a
-                              href={`https://wa.me/${toWaNumber(order.customerPhone)}`}
+                              href={`https://wa.me/${order.customerPhone.replace(/^0/, '62')}`}
                               target="_blank"
                               rel="noreferrer"
                               className="min-h-[44px] text-sm text-green-700 font-bold hover:underline inline-flex items-center gap-1.5"
@@ -708,7 +654,7 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                         </div>
 
                         {order.pickupTime && (
-                          <p className="text-sm font-extrabold text-royal-700">Ambil: {formatPickup(order.pickupTime)}</p>
+                          <p className="text-sm font-extrabold text-royal-700">Ambil hari {order.pickupTime}</p>
                         )}
 
                         {order.customerNotes && (
@@ -796,42 +742,6 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                           </div>
                         )}
 
-                        {/* Minta ulasan: tautan khusus pesanan ini (token rahasia), untuk pesanan web maupun WhatsApp */}
-                        {order.orderStatus === 'selesai' && order.paymentStatus === 'verified' && (
-                          <div className="space-y-1.5">
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleCopyReviewLink(order)}
-                                className="btn-card min-h-[48px] border-2 border-royal-600/40 bg-surface text-royal-700 text-sm font-extrabold flex items-center justify-center gap-1.5"
-                              >
-                                {copiedReviewId === order.id ? (
-                                  <Check className="w-4 h-4" aria-hidden="true" />
-                                ) : (
-                                  <Copy className="w-4 h-4" aria-hidden="true" />
-                                )}
-                                {copiedReviewId === order.id ? 'Tersalin' : 'Salin link ulasan'}
-                              </button>
-                              {toWaNumber(order.customerPhone) ? (
-                                <a
-                                  href={`https://wa.me/${toWaNumber(order.customerPhone)}?text=${encodeURIComponent(
-                                    reviewRequestMessage(order.customerName, reviewUrlFor(order))
-                                  )}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="btn-card min-h-[48px] bg-green-700 text-white text-sm font-extrabold flex items-center justify-center gap-1.5"
-                                >
-                                  <MessageCircle className="w-4 h-4" aria-hidden="true" /> Minta ulasan
-                                </a>
-                              ) : (
-                                <span className="text-xs text-ink-600 flex items-center">
-                                  Tanpa nomor WA: salin link lalu tempel di chat.
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
                         {confirmDeleteId === order.id ? (
                           <div className="flex items-center justify-end gap-2">
                             <span className="text-sm text-red-700 font-bold mr-auto">Hapus pesanan ini?</span>
@@ -900,20 +810,6 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
                     type="text"
                     value={posCustomerName}
                     onChange={(e) => setPosCustomerName(e.target.value)}
-                    className="w-full min-h-[44px] text-xs px-3 border border-paper-200 rounded-lg bg-paper-50"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="pos-phone" className="block text-xs font-bold text-ink-800 mb-1">
-                    No. WhatsApp <span className="font-medium text-ink-600">(opsional, untuk minta ulasan)</span>
-                  </label>
-                  <input
-                    id="pos-phone"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="0812xxxxxxxx"
-                    value={posPhone}
-                    onChange={(e) => setPosPhone(e.target.value)}
                     className="w-full min-h-[44px] text-xs px-3 border border-paper-200 rounded-lg bg-paper-50"
                   />
                 </div>
@@ -1135,8 +1031,6 @@ Laporan digenerate otomatis via kwu-web Laris Manis.`
             </div>
           </div>
         )}
-
-        {activeTab === 'schedule' && <SchedulePanel orders={orders} />}
 
         {activeTab === 'reviews' && <ReviewsPanel />}
 

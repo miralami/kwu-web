@@ -413,7 +413,7 @@ export async function createOrder(input: {
   customerName: string
   customerPhone: string
   customerNotes: string
-  pickup: string // "YYYY-MM-DD|HH:MM|HH:MM" dari jadwal PO, disimpan di kolom pickupTime
+  pickupDay: string // hari ambil (Selasa/Rabu), disimpan di kolom pickupTime
   items: CartItem[]
 }): Promise<{ order: Order; ref: OrderRef }> {
   if (supabase) {
@@ -423,7 +423,7 @@ export async function createOrder(input: {
       p_notes: input.customerNotes,
       p_items: input.items,
     }
-    let { data, error } = await supabase.rpc('create_order', { ...params, p_pickup: input.pickup })
+    let { data, error } = await supabase.rpc('create_order', { ...params, p_pickup: input.pickupDay })
     if (isMissingFunction(error)) {
       // schema.sql versi lama (belum ada p_pickup): kirim tanpa hari ambil
       ;({ data, error } = await supabase.rpc('create_order', params))
@@ -431,9 +431,6 @@ export async function createOrder(input: {
     if (!error && data && typeof data === 'object') {
       const { accessToken, ...order } = data as Order & { accessToken: string }
       return { order: order as Order, ref: { id: order.id, token: accessToken } }
-    }
-    if (/hari ambil tidak valid/i.test(error?.message ?? '')) {
-      throw new Error('Jadwal ambil sudah berubah atau PO sedang tutup. Tutup lalu buka lagi keranjang, dan pilih ulang jadwalnya.')
     }
     if (!isMissingFunction(error)) {
       console.error('Failed to create order on Supabase:', error)
@@ -463,7 +460,7 @@ export async function createOrder(input: {
     paymentStatus: 'pending', // baru dihitung omzet setelah admin memverifikasi mutasi
     orderStatus: 'menunggu_pembayaran',
     customerNotes: input.customerNotes,
-    pickupTime: input.pickup,
+    pickupTime: input.pickupDay,
     createdAt: new Date().toISOString(),
     expiresAt: new Date().toISOString(), // kolom wajib di database; batas bayar sudah tidak dipakai
   }
@@ -492,26 +489,6 @@ export async function getOrdersByRefs(refs: OrderRef[]): Promise<Order[]> {
 
   const ids = new Set(refs.map((r) => r.id))
   return (await getOrders()).filter((o) => ids.has(o.id))
-}
-
-/**
- * Pesanan dari kunci tautan ulasan. Dengan Supabase, kuncinya = token rahasia pesanan dan server yang
- * mencari pesanannya (get_order_by_token). Mode demo lokal: kunci boleh token atau kode pesanan.
- * Mengembalikan pesanan beserta token yang dipakai untuk menyimpannya di HP ini, atau null.
- */
-export async function getOrderByReviewKey(key: string): Promise<{ order: Order; token: string } | null> {
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.rpc('get_order_by_token', { p_token: key })
-      if (!error && data && typeof data === 'object') return { order: data as Order, token: key }
-      if (error && !isMissingFunction(error)) console.warn('get_order_by_token gagal:', error)
-    } catch (e) {
-      console.warn('Supabase fetch order by token failed:', e)
-    }
-    return null
-  }
-  const order = (await getOrders()).find((o) => o.accessToken === key || o.id === key)
-  return order ? { order, token: order.accessToken ?? '' } : null
 }
 
 // Pembeli membatalkan pesanannya sendiri. Hanya berlaku selama belum dibayar: bila admin
