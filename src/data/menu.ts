@@ -57,11 +57,12 @@ export const ADMIN_CONTACT = {
   pickupPoint: 'Lantai 3 Gedung C / Gazebo Kampus Telkom University Jakarta',
 }
 
-// Jadwal PO yang tampil di kartu info halaman menu. Ubah di sini tiap periode PO baru.
+// Info PO yang tampil di teks berjalan header dan tiket di halaman menu.
+// Ubah di sini tiap periode PO baru (tidak perlu mengubah komponen).
 export const PO_INFO = {
-  closeLabel: 'Senin 18.00 WIB',
-  pickups: [
-    { day: 'Selasa', time: '10.00–13.00 WIB' },
-    { day: 'Rabu', time: '10.00–13.00 WIB' },
-  ],
+  event: 'Market Day',
+  eventDay: '3', // tanggal acara (ditampilkan besar di tiket)
+  eventMonth: 'Des',
+  closeLabel: 'Rabu 2 Des 18.00 WIB', // batas terakhir memesan
+  pickups: [{ day: 'Market Day 3 Des', time: '08.00–17.00 WIB' }],
 }

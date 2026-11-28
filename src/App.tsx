@@ -361,7 +361,11 @@ export function App() {
             onSelectItem={(item) => setActiveItemForOption(item)}
             onAdd={(item) => handleQuickAdd(item, item.options[0])}
             onRemove={(item) => handleUpdateQuantity(`${item.id}-${item.options[0].id}`, -1)}
-            header={<MyOrdersBanner orders={visibleMyOrders} onOpenOrder={setTrackedOrderId} />}
+            header={
+              visibleMyOrders.length > 0 ? (
+                <MyOrdersBanner orders={visibleMyOrders} onOpenOrder={setTrackedOrderId} />
+              ) : undefined
+            }
           />
         </main>
       </div>

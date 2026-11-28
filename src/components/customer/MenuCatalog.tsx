@@ -1,6 +1,7 @@
 import React from 'react'
 import { MenuItem } from '../../types'
 import { Plus, Minus } from 'lucide-react'
+import { PO_INFO } from '../../data/menu'
 
 interface MenuCatalogProps {
   items: MenuItem[]
@@ -10,12 +11,6 @@ interface MenuCatalogProps {
   onRemove: (item: MenuItem) => void
   header?: React.ReactNode // mis. "Pesanan Saya", tampil di dalam nota
 }
-
-const today = new Date().toLocaleDateString('id-ID', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'Asia/Jakarta',
-})
 
 // Foto menu "terbang" ke karcis keranjang di navbar saat ditambah.
 // Dilewati bila pengguna memilih kurangi animasi atau karcis tidak terlihat.
@@ -82,13 +77,36 @@ export const MenuCatalog: React.FC<MenuCatalogProps> = ({
       <div className="px-4 pt-6 pb-2 flex items-end justify-between gap-3 border-b-[3px] border-double border-royal-600">
         <h1
           id="nota-title"
-          className="extrude font-display uppercase text-brand-600 leading-[0.9] text-[clamp(3.2rem,17vw,4.6rem)]"
+          className="extrude font-display uppercase text-brand-600 leading-[0.9] text-[clamp(3rem,15.5vw,4.4rem)]"
         >
           Nota
         </h1>
-        <div className="text-right pb-1">
-          <div className="text-[0.7rem] font-bold text-royal-700 leading-tight">Menu nagih · pre-order</div>
-          <div className="font-display text-brand-600 text-lg leading-tight whitespace-nowrap">{today}</div>
+        <div className="text-right pb-1 shrink-0">
+          <div className="text-[0.7rem] font-bold text-royal-700 leading-tight">Menu nagih</div>
+          <div className="font-display text-brand-600 text-base leading-tight whitespace-nowrap">Pre-order</div>
+        </div>
+      </div>
+
+
+      {/* Tiket Market Day: tanggal acara besar di kiri, batas PO dan jam ambil di kanan.
+          Isinya dari PO_INFO (src/data/menu.ts). */}
+      <div
+        className="po-ticket relative mx-4 mt-4 flex items-stretch border-2 border-dashed border-royal-600 bg-paper-50"
+        role="note"
+        aria-label={`${PO_INFO.event} ${PO_INFO.eventDay} ${PO_INFO.eventMonth}. PO tutup ${PO_INFO.closeLabel}. Ambil ${PO_INFO.pickups[0].time}.`}
+      >
+        <div className="shrink-0 w-[4.75rem] bg-brand-600 text-white flex flex-col items-center justify-center py-2 border-r-2 border-dashed border-royal-600">
+          <span className="font-display text-4xl leading-none tabular-nums">{PO_INFO.eventDay}</span>
+          <span className="font-display text-sm leading-none uppercase tracking-wider mt-0.5">{PO_INFO.eventMonth}</span>
+        </div>
+        <div className="min-w-0 px-3 py-2">
+          <div className="font-display uppercase text-royal-700 text-lg leading-tight">{PO_INFO.event}</div>
+          <p className="text-xs text-ink-800 leading-snug mt-0.5">
+            PO tutup <strong className="text-brand-600">{PO_INFO.closeLabel}</strong>
+          </p>
+          <p className="text-xs text-ink-800 leading-snug">
+            Ambil <strong className="text-brand-600">{PO_INFO.pickups[0].time}</strong>
+          </p>
         </div>
       </div>
 
