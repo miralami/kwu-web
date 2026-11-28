@@ -1,7 +1,6 @@
 import React from 'react'
 import { MenuItem } from '../../types'
 import { Plus, Minus } from 'lucide-react'
-import { PO_INFO } from '../../data/menu'
 
 interface MenuCatalogProps {
   items: MenuItem[]
@@ -88,28 +87,6 @@ export const MenuCatalog: React.FC<MenuCatalogProps> = ({
       </div>
 
 
-      {/* Tiket Market Day: tanggal acara besar di kiri, batas PO dan jam ambil di kanan.
-          Isinya dari PO_INFO (src/data/menu.ts). */}
-      <div
-        className="po-ticket relative mx-4 mt-4 flex items-stretch border-2 border-dashed border-royal-600 bg-paper-50"
-        role="note"
-        aria-label={`${PO_INFO.event} ${PO_INFO.eventDay} ${PO_INFO.eventMonth}. PO tutup ${PO_INFO.closeLabel}. Ambil ${PO_INFO.pickups[0].time}.`}
-      >
-        <div className="shrink-0 w-[4.75rem] bg-brand-600 text-white flex flex-col items-center justify-center py-2 border-r-2 border-dashed border-royal-600">
-          <span className="font-display text-4xl leading-none tabular-nums">{PO_INFO.eventDay}</span>
-          <span className="font-display text-sm leading-none uppercase tracking-wider mt-0.5">{PO_INFO.eventMonth}</span>
-        </div>
-        <div className="min-w-0 px-3 py-2">
-          <div className="font-display uppercase text-royal-700 text-lg leading-tight">{PO_INFO.event}</div>
-          <p className="text-xs text-ink-800 leading-snug mt-0.5">
-            PO tutup <strong className="text-brand-600">{PO_INFO.closeLabel}</strong>
-          </p>
-          <p className="text-xs text-ink-800 leading-snug">
-            Ambil <strong className="text-brand-600">{PO_INFO.pickups[0].time}</strong>
-          </p>
-        </div>
-      </div>
-
       <div
         className="mt-4 grid grid-cols-[3.25rem_1fr_5.75rem] bg-royal-600 text-white text-[0.7rem] font-extrabold uppercase tracking-wide"
         aria-hidden="true"
@@ -154,6 +131,9 @@ export const MenuCatalog: React.FC<MenuCatalogProps> = ({
                     className="h-full w-full object-cover"
                     loading="lazy"
                   />
+                  <span aria-hidden="true" className="improved-stamp" style={{ ['--d' as string]: `${0.9 + index * 0.35}s` }}>
+                    IMPROVED
+                  </span>
                 </span>
                 <span className="min-w-0">
                   <span className="block font-extrabold text-[1.05rem] leading-[1.1] text-royal-700">{item.name}</span>
