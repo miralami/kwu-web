@@ -124,6 +124,10 @@ grant execute on function public.next_order_code() to authenticated;
 -- PEMBELI: buat pesanan.
 -- Server menentukan kode, status awal (selalu QRIS + belum bayar), total, dan token.
 -- Input dibersihkan dan dibatasi, jadi pembeli tidak bisa membuat pesanan yang sudah "lunas".
+-- Versi lama create_order punya parameter ke-5 (p_pickup, jadwal ambil). Dibuang supaya hanya
+-- ada satu create_order(4 parameter) dan pemanggilan dari aplikasi tidak ambigu.
+drop function if exists public.create_order(text, text, text, jsonb, text);
+
 create or replace function public.create_order(
   p_name  text,
   p_phone text,
@@ -261,3 +265,12 @@ begin
     alter publication supabase_realtime add table public.orders;
   end if;
 end $$;
+
+-- Pembersihan fungsi fitur lama (ulasan bintang dan jadwal ambil PO) yang sudah tidak dipakai aplikasi.
+-- Hanya FUNGSI yang dibuang. Tabel reviews dan po_settings beserta isinya sengaja dibiarkan
+-- (hanya admin yang bisa membacanya) supaya tidak ada data yang hilang.
+drop function if exists public.pickup_is_valid(text);
+drop function if exists public.get_po_settings();
+drop function if exists public.create_review(text, text, jsonb, text, boolean);
+drop function if exists public.get_public_reviews();
+drop function if exists public.get_order_by_token(text);
