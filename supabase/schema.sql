@@ -124,14 +124,11 @@ grant execute on function public.next_order_code() to authenticated;
 -- PEMBELI: buat pesanan.
 -- Server menentukan kode, status awal (selalu QRIS + belum bayar), total, dan token.
 -- Input dibersihkan dan dibatasi, jadi pembeli tidak bisa membuat pesanan yang sudah "lunas".
--- Tanda tangan lama (tanpa hari ambil) dilepas agar tidak ada dua versi fungsi.
-drop function if exists public.create_order(text, text, text, jsonb);
 create or replace function public.create_order(
   p_name  text,
   p_phone text,
   p_notes text,
-  p_items jsonb,
-  p_pickup text default null -- hari ambil pilihan pembeli (Selasa/Rabu), disimpan di kolom pickupTime
+  p_items jsonb
 )
 returns jsonb
 language plpgsql
@@ -158,10 +155,6 @@ begin
   if char_length(regexp_replace(v_phone, '\D', '', 'g')) not between 9 and 15
      or char_length(v_phone) > 20 then
     raise exception 'nomor tidak valid';
-  end if;
-  p_pickup := nullif(btrim(coalesce(p_pickup, '')), '');
-  if p_pickup is not null and char_length(p_pickup) > 20 then
-    raise exception 'hari ambil tidak valid';
   end if;
   if jsonb_typeof(p_items) <> 'array'
      or jsonb_array_length(p_items) < 1
@@ -202,11 +195,11 @@ begin
   insert into public.orders (
     "id", "customerName", "customerPhone", "customerClass", "items", "totalItems", "totalPieces",
     "subtotal", "discountAmount", "total", "paymentMethod", "paymentStatus", "orderStatus",
-    "customerNotes", "createdAt", "expiresAt", "pickupTime"
+    "customerNotes", "createdAt", "expiresAt"
   ) values (
     public.next_order_code(), p_name, v_phone, '', v_items, v_count, v_pieces_sum,
     v_subtotal, 0, v_subtotal, 'qris', 'pending', 'menunggu_pembayaran',
-    left(btrim(coalesce(p_notes, '')), 120), now(), now(), p_pickup
+    left(btrim(coalesce(p_notes, '')), 120), now(), now()
   ) returning * into v_row;
 
   return (to_jsonb(v_row) - 'accessToken') || jsonb_build_object('accessToken', v_row."accessToken");
@@ -251,10 +244,10 @@ begin
 end;
 $$;
 
-revoke all on function public.create_order(text, text, text, jsonb, text) from public, anon, authenticated;
+revoke all on function public.create_order(text, text, text, jsonb) from public, anon, authenticated;
 revoke all on function public.get_my_orders(jsonb) from public, anon, authenticated;
 revoke all on function public.cancel_my_order(text, text) from public, anon, authenticated;
-grant execute on function public.create_order(text, text, text, jsonb, text) to anon, authenticated;
+grant execute on function public.create_order(text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.get_my_orders(jsonb) to anon, authenticated;
 grant execute on function public.cancel_my_order(text, text) to anon, authenticated;
 
@@ -268,116 +261,3 @@ begin
     alter publication supabase_realtime add table public.orders;
   end if;
 end $$;
-
--- ULASAN PEMBELI
--- Satu ulasan per pesanan, hanya untuk pesanan yang sudah selesai dan terverifikasi.
--- Ulasan langsung tampil (auto-approve); admin bisa menyembunyikan atau menghapus.
--- Publik hanya membaca lewat get_public_reviews (tanpa nomor pesanan).
-create table if not exists public.reviews (
-  "id"          uuid primary key default gen_random_uuid(),
-  "orderId"     text        not null unique references public.orders ("id") on delete cascade,
-  "displayName" text        not null,
-  "ratings"     jsonb       not null,
-  "comment"     text        not null default '',
-  "hidden"      boolean     not null default false,
-  "createdAt"   timestamptz not null default now()
-);
-
-alter table public.reviews enable row level security;
-drop policy if exists "reviews_admin_all" on public.reviews;
-create policy "reviews_admin_all" on public.reviews
-  for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
-
-revoke all on public.reviews from anon, authenticated;
-grant select, delete on public.reviews to authenticated;
-grant update ("hidden") on public.reviews to authenticated;
-
--- PEMBELI: kirim ulasan. Server memeriksa token, status pesanan, menu yang boleh dinilai,
--- dan menyamarkan nama ("Budi S." atau "Anonim").
-create or replace function public.create_review(
-  p_order_id  text,
-  p_token     text,
-  p_ratings   jsonb,
-  p_comment   text,
-  p_anonymous boolean
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  o       public.orders;
-  k       text;
-  v       integer;
-  v_clean jsonb := '{}'::jsonb;
-  v_name  text;
-  parts   text[];
-begin
-  select * into o from public.orders
-   where "id" = p_order_id and "accessToken"::text = p_token;
-  if not found then
-    raise exception 'pesanan tidak ditemukan';
-  end if;
-  if o."orderStatus" <> 'selesai' or o."paymentStatus" <> 'verified' then
-    raise exception 'pesanan belum selesai';
-  end if;
-  if exists (select 1 from public.reviews where "orderId" = p_order_id) then
-    raise exception 'pesanan sudah diulas';
-  end if;
-
-  if jsonb_typeof(p_ratings) = 'object' then
-    for k in select jsonb_object_keys(p_ratings) loop
-      if jsonb_typeof(p_ratings -> k) = 'number'
-         and exists (select 1 from jsonb_array_elements(o."items") i where i ->> 'menuItemId' = k) then
-        v := (p_ratings ->> k)::numeric::integer;
-        if v between 1 and 5 and (p_ratings ->> k)::numeric = v then
-          v_clean := v_clean || jsonb_build_object(k, v);
-        end if;
-      end if;
-    end loop;
-  end if;
-  if v_clean = '{}'::jsonb then
-    raise exception 'rating tidak valid';
-  end if;
-
-  parts := regexp_split_to_array(btrim(o."customerName"), '\s+');
-  if coalesce(p_anonymous, false) or array_length(parts, 1) is null or parts[1] = '' then
-    v_name := 'Anonim';
-  elsif array_length(parts, 1) = 1 then
-    v_name := left(parts[1], 20);
-  else
-    v_name := left(parts[1], 20) || ' ' || upper(left(parts[array_length(parts, 1)], 1)) || '.';
-  end if;
-
-  insert into public.reviews ("orderId", "displayName", "ratings", "comment")
-  values (p_order_id, v_name, v_clean, left(btrim(coalesce(p_comment, '')), 200));
-end;
-$$;
-
-revoke all on function public.create_review(text, text, jsonb, text, boolean) from public;
-grant execute on function public.create_review(text, text, jsonb, text, boolean) to anon, authenticated;
-
--- PUBLIK: ulasan yang tidak disembunyikan (200 terbaru), tanpa nomor pesanan.
-create or replace function public.get_public_reviews()
-returns jsonb
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  select coalesce(jsonb_agg(to_jsonb(x) order by x."createdAt" desc), '[]'::jsonb)
-  from (
-    select r."id", '' as "orderId", r."displayName", r."ratings", r."comment",
-           r."hidden", r."createdAt"
-    from public.reviews r
-    where not r."hidden"
-    order by r."createdAt" desc
-    limit 200
-  ) x;
-$$;
-
-revoke all on function public.get_public_reviews() from public;
-grant execute on function public.get_public_reviews() to anon, authenticated;
