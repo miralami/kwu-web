@@ -8,7 +8,14 @@ interface NavbarProps {
 }
 
 // Teks berjalan info PO (isinya diatur di PO_INFO, src/data/menu.ts).
-const TICKER_TEXT = `PO ${PO_INFO.event.toUpperCase()} ${PO_INFO.eventDay} ${PO_INFO.eventMonth.toUpperCase()} DIBUKA  •  PO tutup ${PO_INFO.closeLabel}  •  Ambil di ${PO_INFO.event} ${PO_INFO.eventDay} ${PO_INFO.eventMonth}  •  `
+const TICKER_TEXT = `★ PO ${PO_INFO.event.toUpperCase()} ${PO_INFO.eventDay} ${PO_INFO.eventMonth.toUpperCase()} DIBUKA ★ PO TUTUP ${PO_INFO.closeLabel.toUpperCase()} ★ AMBIL DI ${PO_INFO.event.toUpperCase()} ${PO_INFO.eventDay} ${PO_INFO.eventMonth.toUpperCase()} ★ `
+
+// Konfeti kecil yang jatuh di papan info (hiasan; dimatikan untuk "kurangi gerakan").
+const CONFETTI = [
+  ['6%', '#c62800', 0], ['15%', '#2a4a94', 0.9], ['24%', '#ffffff', 1.6], ['33%', '#c62800', 0.4],
+  ['42%', '#2a4a94', 1.2], ['51%', '#ffffff', 0.2], ['60%', '#c62800', 1.8], ['69%', '#2a4a94', 0.7],
+  ['78%', '#ffffff', 1.4], ['87%', '#c62800', 0.1], ['94%', '#2a4a94', 1.0],
+] as const
 
 export const Navbar: React.FC<NavbarProps> = ({ cartCount, onOpenCart }) => (
   // Papan header timbul: tepi bawah tebal gelap + bayangan jatuh ke halaman di bawahnya
@@ -56,12 +63,17 @@ export const Navbar: React.FC<NavbarProps> = ({ cartCount, onOpenCart }) => (
       </div>
     </div>
     {/* Papan info PO: teks berjalan. Pengguna "kurangi gerakan" melihat teks diam */}
-    <div role="region" aria-label="Informasi pre-order" className="ticker bg-accent-500 text-stone-900 border-t-2 border-royal-900 overflow-hidden">
+    <div role="region" aria-label="Informasi pre-order" className="ticker po-banner relative bg-accent-500 text-stone-900 border-t-2 border-royal-900 overflow-hidden">
+      <div aria-hidden="true" className="confetti motion-reduce:hidden">
+        {CONFETTI.map(([left, color, delay], i) => (
+          <i key={i} style={{ left, background: color, animationDelay: `${delay}s` }} />
+        ))}
+      </div>
       <div className="ticker-track flex w-max motion-reduce:w-auto motion-reduce:justify-center">
-        <p className="shrink-0 py-1.5 text-xs font-extrabold uppercase tracking-wide whitespace-pre motion-reduce:whitespace-normal motion-reduce:text-center motion-reduce:px-3">
+        <p className="shrink-0 py-2 text-[0.8rem] font-extrabold uppercase tracking-wide whitespace-pre motion-reduce:whitespace-normal motion-reduce:text-center motion-reduce:px-3">
           {TICKER_TEXT}
         </p>
-        <p aria-hidden="true" className="shrink-0 py-1.5 text-xs font-extrabold uppercase tracking-wide whitespace-pre motion-reduce:hidden">
+        <p aria-hidden="true" className="shrink-0 py-2 text-[0.8rem] font-extrabold uppercase tracking-wide whitespace-pre motion-reduce:hidden">
           {TICKER_TEXT}
         </p>
       </div>

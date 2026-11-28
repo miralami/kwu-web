@@ -350,3 +350,39 @@ button,
   60% { opacity: 1; transform: rotate(-9deg) scale(0.9); }
   100% { opacity: 1; transform: rotate(-9deg) scale(1); }
 }
+
+/* Papan info PO meriah: kilap menyapu, konfeti jatuh, teks bergerak di atasnya */
+.po-banner .ticker-track { position: relative; z-index: 1; }
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.confetti i {
+  position: absolute;
+  top: -8px;
+  width: 6px;
+  height: 9px;
+  border-radius: 1px;
+  opacity: 0.85;
+  animation: confetti-fall 2.6s linear infinite;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); }
+  100% { transform: translateY(44px) rotate(300deg); opacity: 0.2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .po-banner::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -30%;
+    width: 22%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    transform: skewX(-20deg);
+    animation: banner-shine 3.8s ease-in-out 1s infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
+@keyframes banner-shine {
+  0%, 55% { left: -30%; }
+  100% { left: 130%; }
+}
