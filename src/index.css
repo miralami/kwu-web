@@ -319,3 +319,48 @@ button,
     animation-play-state: paused;
   }
 }
+
+/* Tiket Market Day: turun sebentar setelah nota, seperti ditempel */
+@media (prefers-reduced-motion: no-preference) {
+  .po-ticket {
+    animation: ticket-in 600ms var(--ease-out) 220ms both;
+  }
+}
+@keyframes ticket-in {
+  from { transform: translateY(-12px) rotate(-3deg) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Cap IMPROVED 3D: dihentak ke logo, mengendap, lalu memudar. Mulai setelah loading screen selesai. */
+.improved-stamp {
+  display: inline-block;
+  padding: 0.18rem 0.55rem 0.1rem;
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: rgb(var(--c-brand-600));
+  background: rgb(var(--c-surface) / 0.94);
+  border: 3px double rgb(var(--c-brand-600));
+  border-radius: 6px;
+  /* huruf timbul: lapisan gelap bertumpuk ke bawah-kanan */
+  text-shadow:
+    1px 1px 0 rgb(var(--c-brand-800)),
+    2px 2px 0 rgb(var(--c-brand-800)),
+    3px 3px 0 rgb(var(--c-brand-800)),
+    4px 5px 4px rgb(0 0 0 / 0.35);
+  /* tebal cap: alas gelap + bayangan jatuh */
+  box-shadow: 0 4px 0 rgb(var(--c-brand-800)), 0 10px 14px -2px rgb(8 16 48 / 0.55);
+  transform: rotate(-9deg);
+  opacity: 0;
+  animation: improved-slam 4.2s var(--ease-out) 1.6s both;
+}
+@keyframes improved-slam {
+  0% { opacity: 0; transform: translateY(-26px) rotate(-22deg) scale(2.8); }
+  9% { opacity: 1; transform: translateY(0) rotate(-9deg) scale(0.9); }
+  13% { transform: rotate(-9deg) scale(1.06); }
+  17%, 80% { opacity: 1; transform: rotate(-9deg) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) rotate(-9deg) scale(1); }
+}

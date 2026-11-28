@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { ShoppingBag } from 'lucide-react'
 import { ADMIN_CONTACT, PO_INFO } from '../data/menu'
 
@@ -8,13 +8,47 @@ interface NavbarProps {
 }
 
 // Teks berjalan info PO per batch (jadwal diatur di PO_INFO, src/data/menu.ts).
-// Kalau semua hari ambil punya jam yang sama, digabung: "Selasa/Rabu 10.00–13.00 WIB".
+// Kalau semua hari ambil punya jam yang sama, digabung: "Market Day 3 Des 08.00–17.00 WIB".
 const pickupTimes = new Set(PO_INFO.pickups.map((p) => p.time))
 const PICKUP_TEXT =
   pickupTimes.size === 1
     ? `${PO_INFO.pickups.map((p) => p.day).join('/')} ${PO_INFO.pickups[0].time}`
     : PO_INFO.pickups.map((p) => `${p.day} ${p.time}`).join(' / ')
-const TICKER_TEXT = `PO batch ini tutup ${PO_INFO.closeLabel}  •  Ambil ${PICKUP_TEXT}  •  Telat? Masuk batch berikutnya.  •  `
+const TICKER_TEXT = `PO ${PO_INFO.event.toUpperCase()} ${PO_INFO.eventDay} ${PO_INFO.eventMonth.toUpperCase()} DIBUKA  •  PO tutup ${PO_INFO.closeLabel}  •  Ambil ${PICKUP_TEXT}  •  Telat? Masuk batch berikutnya.  •  `
+
+// Cap "IMPROVED" 3D yang dihentakkan ke logo saat pertama kali masuk (sekali per sesi).
+// Tidak tampil untuk pengguna "kurangi gerakan", dan hilang sendiri setelah animasinya selesai.
+const STAMP_SEEN_KEY = 'lm_improved_stamp_seen'
+
+function shouldShowStamp(): boolean {
+  try {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+    return sessionStorage.getItem(STAMP_SEEN_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
+
+const ImprovedStamp: React.FC = () => {
+  const [show, setShow] = useState(shouldShowStamp)
+  if (!show) return null
+  return (
+    <span
+      aria-hidden="true"
+      className="improved-stamp pointer-events-none absolute z-50 -bottom-4 -right-9 select-none"
+      onAnimationEnd={() => {
+        try {
+          sessionStorage.setItem(STAMP_SEEN_KEY, '1')
+        } catch {
+          // penyimpanan diblokir: cap hanya tampil selama halaman ini terbuka
+        }
+        setShow(false)
+      }}
+    >
+      IMPROVED
+    </span>
+  )
+}
 
 export const Navbar: React.FC<NavbarProps> = ({ cartCount, onOpenCart }) => (
   // Papan header timbul: tepi bawah tebal gelap + bayangan jatuh ke halaman di bawahnya
@@ -24,9 +58,10 @@ export const Navbar: React.FC<NavbarProps> = ({ cartCount, onOpenCart }) => (
       <a
         href="/"
         aria-label="Laris Manis"
-        className="shrink-0 min-h-[44px] flex items-center rounded-xl bg-surface px-2.5 shadow-[0_4px_0_rgb(var(--c-paper-400)),0_8px_10px_-2px_rgb(8_16_48/0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_rgb(var(--c-paper-400))] transition-[transform,box-shadow] duration-100"
+        className="relative shrink-0 min-h-[44px] flex items-center rounded-xl bg-surface px-2.5 shadow-[0_4px_0_rgb(var(--c-paper-400)),0_8px_10px_-2px_rgb(8_16_48/0.45)] active:translate-y-[3px] active:shadow-[0_1px_0_rgb(var(--c-paper-400))] transition-[transform,box-shadow] duration-100"
       >
         <img src="/logo-nav.png" alt="Laris Manis" width={383} height={163} className="h-9 w-auto" />
+        <ImprovedStamp />
       </a>
 
       {/* Kanan: tanya admin (WhatsApp) + keranjang */}
